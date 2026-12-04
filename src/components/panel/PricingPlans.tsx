@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Check, Loader2, Crown, ArrowRight, Globe } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { PLANS, PLAN_ORDER, BASICO_CARD_FEATURES, type PlanId } from "@/lib/plans";
@@ -33,15 +34,18 @@ export function PricingPlans({
 }) {
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needsFiscal, setNeedsFiscal] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function handleChoose(planId: PlanId) {
     setError(null);
+    setNeedsFiscal(false);
     setPendingPlan(planId);
     startTransition(async () => {
       const result = await selectPlan(planId);
       if (result?.error) {
         setError(result.error);
+        setNeedsFiscal(Boolean(result.needsFiscal));
         return;
       }
 
@@ -196,7 +200,16 @@ export function PricingPlans({
         })}
       </div>
 
-      {error && <p className="text-sm text-[#ff8a8a]">{error}</p>}
+      {error && (
+        <p className="text-sm text-[#ff8a8a]">
+          {error}{" "}
+          {needsFiscal && (
+            <Link href="/panel/perfil" className="font-semibold text-[var(--em-2)] underline">
+              Ir a Mi perfil
+            </Link>
+          )}
+        </p>
+      )}
     </div>
   );
 }

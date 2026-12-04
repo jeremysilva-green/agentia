@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { buildSubscribeUrl } from "@/lib/dlocalGo";
 import { isPlanId } from "@/lib/plans";
+import { missingFiscalFieldsFor } from "@/lib/billing/fiscalStatus";
 
 // Pro and Fundador are dLocal Go subscriptions: the agent is sent to the
 // plan's subscribe link, dLocal bills monthly from then on, and
@@ -25,6 +26,16 @@ export async function POST(request: Request) {
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (profile?.role !== "agent") {
     return NextResponse.json({ error: "Solo los agentes pueden pagar la suscripción" }, { status: 403 });
+  }
+
+  // selectPlan already checks this; repeated here so the checkout can never
+  // start without the billing data the invoice needs.
+  const missing = await missingFiscalFieldsFor(user.id);
+  if (missing.length) {
+    return NextResponse.json(
+      { error: `Antes de pagar, completá tus datos de facturación en Mi perfil: ${missing.join(", ")}.` },
+      { status: 422 }
+    );
   }
 
   const service = createServiceClient();

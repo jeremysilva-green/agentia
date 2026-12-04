@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { consultarEstadoPorCdc, obtenerKudeBase64 } from "@/lib/billing/facturasend";
 import { sendInvoiceEmail } from "@/lib/email/sendInvoiceEmail";
+import { sendOwnerAlertEmail } from "@/lib/email/sendOwnerAlertEmail";
 
 function isAuthorized(request: Request) {
   const bearer = request.headers.get("authorization");
@@ -64,10 +65,20 @@ export async function GET(req: Request) {
           )
           .eq("id", record.id);
       } else if (situacion === 4) {
-        await service.from("billing_invoices").update({ invoice_status: "rejected" }).eq("id", record.id);
+        // Keep SIFEN's reason (e.g. "1101 Número de timbrado inválido") and
+        // alert the owner: rejections need a human (bad RUC, city code, or
+        // the FacturaSend/SET account setup itself), not an automatic retry.
+        const reason = [status.result.info_codigo, status.result.info_descripcion].filter(Boolean).join(" ") || "Sin detalle";
+        await service
+          .from("billing_invoices")
+          .update({ invoice_status: "rejected", error_message: `SIFEN: ${reason}` })
+          .eq("id", record.id);
         results.push({ id: record.id, status: "rejected" });
-        // Rejections usually need a human to fix data (bad RUC, wrong
-        // city code) rather than an automatic retry.
+        await sendOwnerAlertEmail("La SET rechazó una factura", [
+          `Factura (registro): ${record.id}`,
+          `Motivo de la SET: ${reason}`,
+          "Revisalo en FacturaSend. Si el problema es del timbrado o de la cuenta, se rechazarán todas las facturas hasta corregirlo.",
+        ]);
       } else {
         results.push({ id: record.id, status: "still_pending" });
       }

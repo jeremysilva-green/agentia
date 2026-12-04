@@ -4,11 +4,10 @@ import { useActionState, useRef, useState, type ChangeEvent } from "react";
 import { User, Phone, MapPin, CreditCard, Globe, Tag, Check } from "lucide-react";
 import { AvatarUploader } from "@/components/panel/AvatarUploader";
 import { Input } from "@/components/ui/Input";
-import { SingleSelectDropdown } from "@/components/ui/SingleSelectDropdown";
+import { SifenCityPicker } from "@/components/ui/SifenCityPicker";
 import { updateAgentProfile } from "@/lib/actions/profile";
 import { cn } from "@/lib/cn";
 import { copy } from "@/lib/copy";
-import type { SifenCity } from "@/types/domain";
 
 const darkInputClass =
   "bg-black/30! border-[var(--line)]! text-white! placeholder:text-[var(--muted)]! focus:border-[var(--em)]! focus:ring-[var(--em)]/20!";
@@ -54,7 +53,6 @@ export function AgentProfileForm({
   ci,
   address,
   sifenCityId,
-  sifenCities,
 }: {
   userId: string;
   avatarUrl: string | null;
@@ -67,7 +65,6 @@ export function AgentProfileForm({
   ci: string | null;
   address: string | null;
   sifenCityId: string | null;
-  sifenCities: SifenCity[];
 }) {
   const [state, formAction, pending] = useActionState(updateAgentProfile, undefined);
   const formRef = useRef<HTMLFormElement>(null);
@@ -83,6 +80,7 @@ export function AgentProfileForm({
     brandName: brandName ?? "",
     ci: ci ?? "",
     address: address ?? "",
+    sifenCityId: sifenCityId ?? "",
   };
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -101,8 +99,11 @@ export function AgentProfileForm({
     if (state?.success) setSaved(values);
   }
 
+  // Remounts the city picker so a discard also resets its visible text.
+  const [cityPickerKey, setCityPickerKey] = useState(0);
   function handleDiscard() {
     setValues(saved);
+    setCityPickerKey((k) => k + 1);
   }
 
   const isDirty = JSON.stringify(values) !== JSON.stringify(saved);
@@ -214,12 +215,13 @@ export function AgentProfileForm({
           />
         </FieldGroup>
 
-        <FieldGroup icon={MapPin} title="Dirección" subtitle="Usada en tus contratos y acuerdos." delay={60}>
+        <FieldGroup icon={MapPin} title="Datos de facturación" subtitle="Obligatorios para emitir tu factura electrónica. También se usan en tus contratos." delay={60}>
           <div className="sm:col-span-2">
             <Input
               id="address"
               name="address"
               label="Dirección"
+              required
               value={values.address}
               onChange={setField("address")}
               error={state?.fieldErrors?.address}
@@ -228,19 +230,17 @@ export function AgentProfileForm({
             />
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <SingleSelectDropdown
+            <SifenCityPicker
+              key={cityPickerKey}
               name="sifenCityId"
-              label="Ciudad"
-              showAllOption={false}
-              searchable
-              searchPlaceholder="Buscar ciudad..."
-              defaultValue={sifenCityId ?? ""}
-              options={sifenCities.map((c) => ({
-                value: c.id,
-                label: `${c.ciudad_desc} — ${c.distrito_desc}, ${c.departamento_desc}`,
-              }))}
-              buttonClassName={darkInputClass}
-              panelClassName="border-[var(--line)]! bg-[var(--ink-2)]!"
+              label="Ciudad fiscal"
+              required
+              defaultValue={values.sifenCityId || null}
+              onChange={(id) => setValues((prev) => ({ ...prev, sifenCityId: id }))}
+              error={state?.fieldErrors?.sifenCityId}
+              inputClassName={darkInputClass}
+              panelClassName="border-[var(--line)]! bg-[var(--ink-2)]! text-white!"
+              optionClassName="hover:bg-white/10!"
             />
           </div>
         </FieldGroup>

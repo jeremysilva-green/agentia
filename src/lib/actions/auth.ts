@@ -46,13 +46,25 @@ export async function signUpAgent(_prevState: ActionState, formData: FormData): 
     phone: formData.get("phone"),
     city: formData.get("city"),
     ruc: formData.get("ruc"),
+    address: formData.get("address"),
+    sifenCityId: formData.get("sifenCityId"),
   });
 
   if (!parsed.success) {
     return { error: firstIssueMessage(parsed.error.issues), fieldErrors: fieldErrorsFrom(parsed.error) };
   }
 
-  const { email, password, username, fullName, phone, city, ruc } = parsed.data;
+  const { email, password, username, fullName, phone, city, ruc, address, sifenCityId } = parsed.data;
+
+  // Fiscal city → SIFEN codes, stored on the agent for the electronic invoice.
+  const { data: sifenCity } = await createServiceClient()
+    .from("sifen_cities")
+    .select("*")
+    .eq("id", sifenCityId)
+    .maybeSingle();
+  if (!sifenCity) {
+    return { error: "Elegí tu ciudad fiscal de la lista.", fieldErrors: { sifenCityId: "Elegí tu ciudad de la lista" } };
+  }
   const supabase = await createClient();
   const siteUrl = getSiteUrl();
 
@@ -89,6 +101,13 @@ export async function signUpAgent(_prevState: ActionState, formData: FormData): 
     slug: username,
     city,
     ruc,
+    address,
+    sifen_ciudad_id: sifenCity.ciudad_id,
+    sifen_ciudad_desc: sifenCity.ciudad_desc,
+    sifen_distrito_id: sifenCity.distrito_id,
+    sifen_distrito_desc: sifenCity.distrito_desc,
+    sifen_departamento_id: sifenCity.departamento_id,
+    sifen_departamento_desc: sifenCity.departamento_desc,
     is_active: true,
   });
   if (agentProfileError) {

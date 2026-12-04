@@ -111,3 +111,42 @@ export async function deactivateDlocalGoSubscription(planId: number, subscriptio
   );
   if (!res.ok) throw new Error(`dLocal Go subscription deactivate failed: HTTP ${res.status}`);
 }
+
+export type PlanRedirectSummary = { checked: number; updated: string[]; errors: string[] };
+
+/**
+ * Makes sure every plan sends the agent back to Agentia after paying:
+ * success → /panel/suscripcion?pago=exito, failure → ?pago=error, the
+ * checkout's "Volver" button → /panel/suscripcion. dLocal Go stores these
+ * per plan (PATCH /v1/subscription/plan/:id); this is idempotent and only
+ * patches a plan whose URLs differ, so it is safe to run on every sync.
+ * Runs with whichever dLocal account the environment uses (live keys in
+ * production), so it needs no manual setup in the dashboard.
+ */
+export async function ensurePlanRedirectUrls(siteUrl: string): Promise<PlanRedirectSummary> {
+  const base = `${siteUrl.replace(/\/$/, "")}/panel/suscripcion`;
+  const wanted = { success_url: `${base}?pago=exito`, error_url: `${base}?pago=error`, back_url: base };
+  const summary: PlanRedirectSummary = { checked: 0, updated: [], errors: [] };
+
+  for (const plan of Object.keys(DLOCAL_GO_PLANS) as DlocalGoPlanId[]) {
+    const { planId } = DLOCAL_GO_PLANS[plan];
+    try {
+      const res = await fetch(`${DLOCAL_GO_BASE}/v1/subscription/plan/${planId}`, { headers: headers() });
+      if (!res.ok) throw new Error(`get HTTP ${res.status}`);
+      const current = (await res.json()) as Partial<Record<keyof typeof wanted, string | null>>;
+      summary.checked += 1;
+      if ((Object.keys(wanted) as (keyof typeof wanted)[]).every((k) => current[k] === wanted[k])) continue;
+
+      const patch = await fetch(`${DLOCAL_GO_BASE}/v1/subscription/plan/${planId}`, {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify(wanted),
+      });
+      if (!patch.ok) throw new Error(`patch HTTP ${patch.status}`);
+      summary.updated.push(plan);
+    } catch (err) {
+      summary.errors.push(`${plan}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return summary;
+}

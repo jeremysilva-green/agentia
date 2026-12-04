@@ -10,14 +10,27 @@ import { PricingPlans } from "@/components/panel/PricingPlans";
 import { Reveal } from "@/components/panel/theme/Reveal";
 import { PLANS, isPlanId, FUNDADOR_SEAT_LIMIT, BASICO_PROPERTY_LIMIT } from "@/lib/plans";
 import { copy } from "@/lib/copy";
+import { syncDlocalGoSubscriptions } from "@/lib/dlocalGoSync";
+import { PaymentReturnBanner } from "@/components/panel/PaymentReturnBanner";
 
 function daysUntil(isoDate: string) {
   return Math.max(0, Math.ceil((new Date(isoDate).getTime() - Date.now()) / 86_400_000));
 }
 
-export default async function SuscripcionPage() {
-  const ctx = await getAgentContext();
+export default async function SuscripcionPage({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {
+  const { pago } = await searchParams;
+  let ctx = await getAgentContext();
   if (!ctx) redirect("/ingresar");
+
+  // Back from dLocal Go after paying (the plan's success_url): link the new
+  // subscription now instead of waiting for the 15-minute sync, so the page
+  // already shows the plan as active.
+  if (pago === "exito" && ctx.subscription?.status !== "active") {
+    await syncDlocalGoSubscriptions().catch((err) =>
+      console.error("[suscripcion] post-payment sync failed:", err instanceof Error ? err.message : err)
+    );
+    ctx = (await getAgentContext()) ?? ctx;
+  }
 
   const supabase = await createClient();
   const service = createServiceClient();
@@ -54,6 +67,14 @@ export default async function SuscripcionPage() {
         </div>
         <SubscriptionStatusBadge status={status} />
       </div>
+
+      {(pago === "exito" || pago === "error") && (
+        <PaymentReturnBanner
+          result={pago}
+          active={status === "active"}
+          planName={currentPlan ? PLANS[currentPlan].name : null}
+        />
+      )}
 
       {status === "trialing" && (
         <Reveal>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fiscalFields } from "@/lib/validations/profile";
 
 export const usernameSchema = z
   .string()
@@ -36,6 +37,8 @@ export const agentSignupSchema = z.object({
     .string()
     .min(5, "Ingresá un RUC válido")
     .regex(/^[\d.-]+$/, "El RUC solo puede tener números, puntos y guiones"),
+  // Billing data for the electronic invoice (see lib/billing/taxpayer.ts).
+  ...fiscalFields,
 });
 
 export const userSignupSchema = z.object({

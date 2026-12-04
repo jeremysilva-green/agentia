@@ -4,6 +4,7 @@ import { useActionState, useState, type ChangeEvent } from "react";
 import { signUpAgent } from "@/lib/actions/auth";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { SifenCityPicker } from "@/components/ui/SifenCityPicker";
 import { EmailConfirmModal } from "@/components/auth/EmailConfirmModal";
 import { copy } from "@/lib/copy";
 
@@ -11,7 +12,7 @@ export function AgentSignupForm() {
   const [state, formAction, pending] = useActionState(signUpAgent, undefined);
   // Controlled so a failed submit (e.g. username/RUC rejected) doesn't wipe
   // everything else already typed. Password left uncontrolled on purpose.
-  const [values, setValues] = useState({ fullName: "", username: "", email: "", phone: "", city: "", ruc: "" });
+  const [values, setValues] = useState({ fullName: "", username: "", email: "", phone: "", city: "", ruc: "", address: "" });
   const setField = (name: keyof typeof values) => (e: ChangeEvent<HTMLInputElement>) =>
     setValues((prev) => ({ ...prev, [name]: e.target.value }));
 
@@ -93,6 +94,32 @@ export function AgentSignupForm() {
         error={state?.fieldErrors?.ruc}
         className="bg-white!"
       />
+      <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <p className="font-display-light text-xs text-white/70">
+          Datos de facturación: los usamos para emitir tu factura electrónica si contratás un plan.
+        </p>
+        <Input
+          id="address"
+          name="address"
+          label="Dirección"
+          labelClassName="font-display-light text-white/90"
+          required
+          autoComplete="street-address"
+          placeholder="Calle, número, barrio"
+          value={values.address}
+          onChange={setField("address")}
+          error={state?.fieldErrors?.address}
+          className="bg-white!"
+        />
+        <SifenCityPicker
+          name="sifenCityId"
+          label="Ciudad fiscal"
+          labelClassName="font-display-light text-white/90"
+          required
+          error={state?.fieldErrors?.sifenCityId}
+          inputClassName="bg-white!"
+        />
+      </div>
       <Input
         id="password"
         name="password"

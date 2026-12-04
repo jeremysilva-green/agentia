@@ -13,7 +13,7 @@ export default async function AgentProfilePage() {
   if (!user) redirect("/ingresar");
   const service = createServiceClient();
 
-  const [{ data: profile }, { data: agentProfile }, { data: sifenCities }] = await Promise.all([
+  const [{ data: profile }, { data: agentProfile }] = await Promise.all([
     // Own row; ci/ruc/address/sifen are private columns (migration 0088).
     service.from("profiles").select("full_name, phone, avatar_url, ci").eq("id", user.id).single(),
     service
@@ -21,10 +21,14 @@ export default async function AgentProfilePage() {
       .select("city, ruc, brand_name, logo_url, address, sifen_ciudad_id")
       .eq("id", user.id)
       .single(),
-    supabase.from("sifen_cities").select("*").order("ciudad_desc"),
   ]);
 
-  const sifenCityId = sifenCities?.find((c) => c.ciudad_id === agentProfile?.sifen_ciudad_id)?.id ?? null;
+  // The form's city picker works with sifen_cities row ids; the profile
+  // stores SIFEN's ciudad code.
+  const { data: sifenCity } = agentProfile?.sifen_ciudad_id
+    ? await supabase.from("sifen_cities").select("id").eq("ciudad_id", agentProfile.sifen_ciudad_id).limit(1).maybeSingle()
+    : { data: null };
+  const sifenCityId = sifenCity?.id ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -49,7 +53,6 @@ export default async function AgentProfilePage() {
           ci={profile?.ci ?? null}
           address={agentProfile?.address ?? null}
           sifenCityId={sifenCityId}
-          sifenCities={sifenCities ?? []}
         />
       </Reveal>
     </div>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { profileSchema, agentProfileSchema } from "@/lib/validations/profile";
 import { fieldErrorsFrom } from "@/lib/formErrors";
+import { retryInvoicesForAgent } from "@/lib/billing/issueInvoice";
 
 export type ProfileActionState = { error?: string; fieldErrors?: Record<string, string>; success?: boolean } | undefined;
 
@@ -100,6 +101,10 @@ export async function updateAgentProfile(
     })
     .eq("id", user.id);
   if (agentProfileError) return { error: "No se pudo guardar. Intentá de nuevo." };
+
+  // Fiscal data may have just been completed: re-send any invoice that was
+  // blocked for missing data (or rejected) for this agent.
+  await retryInvoicesForAgent(user.id);
 
   revalidatePath("/panel/perfil");
   revalidatePath("/panel");

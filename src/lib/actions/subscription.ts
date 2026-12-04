@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { isPlanId, FUNDADOR_SEAT_LIMIT, type PlanId } from "@/lib/plans";
 import { enforceBasicoPropertyLimit } from "@/lib/actions/properties";
 import { DLOCAL_GO_PLANS, deactivateDlocalGoSubscription } from "@/lib/dlocalGo";
+import { missingFiscalFieldsFor } from "@/lib/billing/fiscalStatus";
 
 export type CancelSubscriptionState = { error?: string } | undefined;
 
@@ -19,7 +20,7 @@ export async function cancelSubscription(): Promise<CancelSubscriptionState> {
   return selectPlan("basico");
 }
 
-export type SelectPlanState = { error?: string } | undefined;
+export type SelectPlanState = { error?: string; needsFiscal?: boolean } | undefined;
 
 // Switching to "basico" takes effect immediately (free, no payment step).
 // Switching to "pro"/"fundador" only records the chosen plan here — the
@@ -43,6 +44,18 @@ export async function selectPlan(planId: PlanId): Promise<SelectPlanState> {
     .limit(1)
     .maybeSingle();
   if (!subscription) return { error: "No se encontró tu suscripción." };
+
+  // Paid plans are invoiced (SIFEN): the billing data must be on file before
+  // the agent is sent to pay, or the invoice would be blocked.
+  if (planId !== "basico") {
+    const missing = await missingFiscalFieldsFor(user.id);
+    if (missing.length) {
+      return {
+        error: `Antes de pagar, completá tus datos de facturación en Mi perfil: ${missing.join(", ")}.`,
+        needsFiscal: true,
+      };
+    }
+  }
   if (subscription.plan === planId) return { error: "Ya tenés este plan activo." };
 
   const service = createServiceClient();
@@ -122,3 +135,4 @@ export async function selectPlan(planId: PlanId): Promise<SelectPlanState> {
   revalidatePath("/panel/suscripcion");
   return undefined;
 }
+

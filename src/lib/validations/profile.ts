@@ -6,6 +6,11 @@ export const profileSchema = z.object({
   ci: z.string().max(20, "El CI es muy largo").optional().or(z.literal("")),
 });
 
+export const fiscalFields = {
+  address: z.string().trim().min(5, "Ingresá tu dirección (calle y número)").max(200, "La dirección es muy larga"),
+  sifenCityId: z.string().uuid("Elegí tu ciudad de la lista"),
+};
+
 export const agentProfileSchema = z.object({
   fullName: z.string().min(2, "Ingresá tu nombre completo"),
   phone: z.string().min(6, "Ingresá un teléfono de contacto"),
@@ -15,12 +20,11 @@ export const agentProfileSchema = z.object({
     .min(5, "Ingresá un RUC válido")
     .regex(/^[\d.-]+$/, "El RUC solo puede tener números, puntos y guiones"),
   brandName: z.string().max(80, "El nombre de marca es muy largo").optional().or(z.literal("")),
-  // Fiscal fields, only required for FacturaSend electronic invoicing —
-  // nullable at the DB level (existing agents don't have these on file
-  // yet), same "optional now, filled going forward" pattern as ruc.
   ci: z.string().max(20, "El CI es muy largo").optional().or(z.literal("")),
-  address: z.string().max(200, "La dirección es muy larga").optional().or(z.literal("")),
-  sifenCityId: z.string().uuid().optional().or(z.literal("")),
+  // Fiscal fields required for the FacturaSend electronic invoice. Nullable
+  // in the DB (older agents don't have them), but required on every save
+  // and at sign-up, and checked before any plan payment.
+  ...fiscalFields,
 });
 
 export type ProfileInput = z.infer<typeof profileSchema>;

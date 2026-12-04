@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import { PLANS, type PlanId } from "@/lib/plans";
 import type { CrearDocumentoParams } from "./facturasend";
+import { rucTipoContribuyente } from "./taxpayer";
 
 const CONDICION_ENTREGA_TIPO_TARJETA = 3;
 const IVA_TIPO = 1;
@@ -37,7 +38,12 @@ export type BuildInvoiceResult =
  * rather than a hard error, since it's expected for existing agents until
  * they update their profile.
  */
-export async function buildInvoicePayload(paymentId: string): Promise<BuildInvoiceResult> {
+export async function buildInvoicePayload(
+  paymentId: string,
+  // A retry of a document FacturaSend rejected keeps the number it was given,
+  // so the invoice sequence has no gaps.
+  options: { reuseNumber?: number | null } = {}
+): Promise<BuildInvoiceResult> {
   const supabase = createServiceClient();
 
   const { data: payment, error } = await supabase
@@ -89,7 +95,7 @@ export async function buildInvoicePayload(paymentId: string): Promise<BuildInvoi
     return { ok: false, reason: "Agent is missing full name", subscriptionId, agentId };
   }
 
-  const numero = await nextInvoiceNumber();
+  const numero = options.reuseNumber ?? (await nextInvoiceNumber());
   const planId = (payment.plan ?? "basico") as PlanId;
   const amount = payment.amount;
   // Confirmed live: FacturaSend wants yyyy-MM-ddTHH:mm:ss, not a full ISO
@@ -120,6 +126,8 @@ export async function buildInvoicePayload(paymentId: string): Promise<BuildInvoi
     cliente: {
       contribuyente: Boolean(ruc),
       ruc: ruc ?? undefined,
+      // Required by SIFEN whenever there is a RUC (confirmed live 2026-12-04).
+      tipoContribuyente: ruc ? rucTipoContribuyente(ruc) : undefined,
       razonSocial: profile.full_name,
       tipoOperacion,
       direccion: address,
