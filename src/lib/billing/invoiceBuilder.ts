@@ -114,8 +114,13 @@ export async function buildInvoicePayload(
 
   const payload: CrearDocumentoParams = {
     tipoDocumento: 1, // Factura electrónica
+    // Must match the ACTIVE electronic timbrado in Marangatu (form 364):
+    // timbrado 19171480 ("Sistema contribuyente", from 06/10/2026) was
+    // authorized for 001-002. 001-001 belonged to timbrado 19167457, which
+    // was cancelled — sending it makes SIFEN reject with "1101 Número de
+    // timbrado inválido". Override with FACTURASEND_PUNTO if it ever changes.
     establecimiento: 1,
-    punto: "001",
+    punto: process.env.FACTURASEND_PUNTO || "002",
     numero,
     descripcion: `Suscripción Agentia — ${PLANS[planId].name}`,
     fecha,
