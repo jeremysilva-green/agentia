@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { AffiliateProfileForm } from "@/components/panel/AffiliateProfileForm";
 import { copy } from "@/lib/copy";
 
@@ -10,7 +11,8 @@ export default async function AffiliateProfilePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/ingresar");
 
-  const { data: profile } = await supabase
+  // Own row; ci is a private column (migration 0088).
+  const { data: profile } = await createServiceClient()
     .from("profiles")
     .select("alias, phone, avatar_url, ci, qr_url")
     .eq("id", user.id)

@@ -73,7 +73,8 @@ export async function createAgentAgreement(): Promise<
 
   const [{ data: profile }, { data: agentProfile }] = await Promise.all([
     supabase.from("profiles").select("full_name, phone, role").eq("id", user.id).single(),
-    supabase.from("agent_profiles").select("ruc").eq("id", user.id).single(),
+    // Own RUC; private column (migration 0088).
+    createServiceClient().from("agent_profiles").select("ruc").eq("id", user.id).single(),
   ]);
   if (profile?.role !== "agent") return { error: "Solo los agentes pueden generar este documento." };
 

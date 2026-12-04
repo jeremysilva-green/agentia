@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { AgentProfileForm } from "@/components/panel/AgentProfileForm";
 import { Reveal } from "@/components/panel/theme/Reveal";
 import { copy } from "@/lib/copy";
@@ -10,10 +11,12 @@ export default async function AgentProfilePage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/ingresar");
+  const service = createServiceClient();
 
   const [{ data: profile }, { data: agentProfile }, { data: sifenCities }] = await Promise.all([
-    supabase.from("profiles").select("full_name, phone, avatar_url, ci").eq("id", user.id).single(),
-    supabase
+    // Own row; ci/ruc/address/sifen are private columns (migration 0088).
+    service.from("profiles").select("full_name, phone, avatar_url, ci").eq("id", user.id).single(),
+    service
       .from("agent_profiles")
       .select("city, ruc, brand_name, logo_url, address, sifen_ciudad_id")
       .eq("id", user.id)

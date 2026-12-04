@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { AgentCardData, PropertyWithImages } from "@/types/domain";
 import { PROPERTY_TYPE_LABELS, ALL_PROPERTY_TYPE_VALUES, type PropertyType } from "@/lib/constants/propertyTypes";
 import { normalizeText } from "@/lib/text";
+import { PUBLIC_AGENT_PROFILE_COLUMNS } from "@/lib/data/publicColumns";
 
 export type MarketplaceFilters = {
   city?: string;
@@ -69,7 +70,7 @@ export async function getMarketplaceAgents(filters: MarketplaceFilters): Promise
 
   let agentsQuery = supabase
     .from("agent_profiles")
-    .select("*, profiles(username, full_name, avatar_url)")
+    .select(`${PUBLIC_AGENT_PROFILE_COLUMNS}, profiles(username, full_name, avatar_url)`)
     .eq("is_active", true);
 
   if (agentIdsFilter) agentsQuery = agentsQuery.in("id", agentIdsFilter);

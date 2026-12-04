@@ -31,7 +31,14 @@ export type AffiliateSectionView = Database["public"]["Tables"]["affiliate_secti
 // one's own DB check constraint.
 export type PanelSection = PanelSectionView["section"] | AffiliateSectionView["section"];
 
-export type AgentCardData = AgentProfile & {
+// Only the publicly readable agent_profiles columns (see lib/data/publicColumns.ts
+// and migration 0088) — never the RUC, address, SIFEN or payment fields.
+export type PublicAgentProfile = Pick<
+  AgentProfile,
+  "id" | "slug" | "bio" | "city" | "cover_image_url" | "brand_name" | "logo_url" | "is_active" | "created_at" | "updated_at"
+>;
+
+export type AgentCardData = PublicAgentProfile & {
   profile: Pick<Profile, "username" | "full_name" | "avatar_url">;
   available_count: number;
   sold_count: number;

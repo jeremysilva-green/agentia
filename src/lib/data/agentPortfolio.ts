@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { PROPERTY_TYPE_LABELS, ALL_PROPERTY_TYPE_VALUES, type PropertyType } from "@/lib/constants/propertyTypes";
 import { normalizeText } from "@/lib/text";
+import { PUBLIC_AGENT_PROFILE_COLUMNS } from "@/lib/data/publicColumns";
 
 const LISTING_TYPE_LABELS: Record<"sale", string> = { sale: "venta" };
 const LISTING_KIND_LABELS: Record<"standard" | "proyecto_en_pozo" | "modelo", string> = {
@@ -14,7 +15,7 @@ export async function getAgentBySlug(slug: string) {
   const supabase = await createClient();
   const { data: agentProfile } = await supabase
     .from("agent_profiles")
-    .select("*, profiles(username, full_name, avatar_url, phone)")
+    .select(`${PUBLIC_AGENT_PROFILE_COLUMNS}, profiles(username, full_name, avatar_url, phone)`)
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
@@ -118,7 +119,7 @@ export const getPropertyForPublicView = cache(async (propertyId: string) => {
   const { data: property } = await supabase
     .from("properties")
     .select(
-      "*, property_images(*), property_typologies(*), property_coverage_cities(*), agent_profiles(*, profiles(username, full_name, phone, avatar_url))"
+      `*, property_images(*), property_typologies(*), property_coverage_cities(*), agent_profiles(${PUBLIC_AGENT_PROFILE_COLUMNS}, profiles(username, full_name, phone, avatar_url))`
     )
     .eq("id", propertyId)
     .eq("published", true)

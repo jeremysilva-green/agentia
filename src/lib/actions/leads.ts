@@ -289,7 +289,7 @@ async function loadCommissionAgreementContext(
   const { data: lead } = await supabase
     .from("leads")
     .select(
-      "id, agent_id, affiliate_link_id, property_id, sale_price, commission_pct, commission_amount, commission_confirmed_at, commission_agreement_accepted_at, properties(title, address, city, currency, agent_profiles(slug, ruc, profiles(full_name, username))), affiliate_links(profiles(full_name, username, ci))"
+      "id, agent_id, affiliate_link_id, property_id, sale_price, commission_pct, commission_amount, commission_confirmed_at, commission_agreement_accepted_at, properties(title, address, city, currency, agent_profiles(slug, profiles(full_name, username))), affiliate_links(user_id, profiles(full_name, username))"
     )
     .eq("id", leadId)
     .single();
@@ -311,11 +311,10 @@ async function loadCommissionAgreementContext(
       currency: string;
       agent_profiles: {
         slug: string;
-        ruc: string | null;
         profiles: { full_name: string | null; username: string } | null;
       } | null;
     } | null;
-    affiliate_links: { profiles: { full_name: string | null; username: string; ci: string | null } | null } | null;
+    affiliate_links: { user_id: string; profiles: { full_name: string | null; username: string } | null } | null;
   };
 
   const detail = lead as unknown as Detail | null;
@@ -327,7 +326,18 @@ async function loadCommissionAgreementContext(
   if (!detail.commission_confirmed_at) return { error: "Primero cerrá el trato para generar el acuerdo." };
 
   const agentProfile = detail.properties?.agent_profiles?.profiles;
-  const agentRuc = detail.properties?.agent_profiles?.ruc;
+  // RUC and CI are private columns (migration 0088): read them with the
+  // service client, only after the checks above confirmed this agent owns
+  // the lead. They go into the legal agreement between the two parties.
+  const service = createServiceClient();
+  const affiliateUserId = detail.affiliate_links?.user_id;
+  const [{ data: agentPrivate }, { data: affiliatePrivate }] = await Promise.all([
+    service.from("agent_profiles").select("ruc").eq("id", agentUserId).maybeSingle(),
+    affiliateUserId
+      ? service.from("profiles").select("ci").eq("id", affiliateUserId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const agentRuc = agentPrivate?.ruc;
   const affiliateProfile = detail.affiliate_links?.profiles;
   const agentSlug = detail.properties?.agent_profiles?.slug;
   const affiliateUsername = affiliateProfile?.username;
@@ -360,7 +370,7 @@ async function loadCommissionAgreementContext(
     agentName: agentProfile?.full_name || agentProfile?.username || "Agente",
     agentCiOrRuc: agentRuc || "(sin definir)",
     affiliateName: affiliateProfile?.full_name || affiliateProfile?.username || "Afiliado",
-    affiliateCi: affiliateProfile?.ci || "(CI pendiente)",
+    affiliateCi: affiliatePrivate?.ci || "(CI pendiente)",
     propertyLabel: detail.properties?.address
       ? `${detail.properties.title} — ${detail.properties.address}`
       : `${detail.properties?.title ?? "Propiedad"} — ${detail.properties?.city ?? ""}`,

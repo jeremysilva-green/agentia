@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export async function getAgentContext() {
   const supabase = await createClient();
@@ -9,7 +10,9 @@ export async function getAgentContext() {
   if (!user) return null;
 
   const [{ data: agentProfile }, { data: subscription }, { data: profile }] = await Promise.all([
-    supabase.from("agent_profiles").select("*").eq("id", user.id).single(),
+    // Own row including private columns (RUC, address, SIFEN), which the
+    // user client can no longer read (migration 0088). Scoped to user.id.
+    createServiceClient().from("agent_profiles").select("*").eq("id", user.id).single(),
     supabase
       .from("subscriptions")
       .select("*")
